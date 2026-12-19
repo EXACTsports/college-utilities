@@ -17,6 +17,12 @@ library. The extractor consumes this package through its Composer lock.
 - Report `SHIP_READY college-utilities#<PR number> <PR URL> <full head SHA>`
   only after the real checks succeed and the exact-head review passes.
 
+The initial workflow bootstrap requires a cockpit-approved exception to the
+Claude review gate. The Claude action validates that its workflow already
+exists unchanged on the default branch, so it cannot review the PR that
+installs itself. The bootstrap must pass the real test and PHPStan jobs before
+cockpit promotion. Subsequent PRs use the full exact-head gate above.
+
 ## Local verification
 
 Use PHP 8.4 and Composer 2, matching the hosted workflow.
