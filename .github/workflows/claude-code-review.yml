@@ -46,6 +46,21 @@ jobs:
           echo "first=$first" >> "$GITHUB_OUTPUT"
           echo "second=$second" >> "$GITHUB_OUTPUT"
 
+      # claude-code-action@v1 (v1.0.298) still bundles Claude Code 2.1.337, which predates the 5.6
+      # models (added in 2.1.354). Install a CLI that knows them; the review step(s) below run it.
+      # Drop this step and path_to_claude_code_executable once @v1 bundles 2.1.354 or later.
+      - name: Install Claude Code
+        id: claude_install
+        timeout-minutes: 10
+        run: |
+          for attempt in 1 2 3; do
+            timeout --kill-after=10 120 bash -c 'set -o pipefail; curl -fsSL https://claude.ai/install.sh | bash -s -- 2.1.355' && break
+            if [ "$attempt" = 3 ]; then exit 1; fi
+            sleep 10
+          done
+          "$HOME/.local/bin/claude" --version
+          echo "path=$HOME/.local/bin/claude" >> "$GITHUB_OUTPUT"
+
       - name: Run Claude Code Review (Primary — director)
         id: primary
         continue-on-error: true
@@ -53,6 +68,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
+          path_to_claude_code_executable: ${{ steps.claude_install.outputs.path }}
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN_BACKUP }}
           prompt: &review_prompt |
             REPO: ${{ github.repository }}
@@ -87,7 +103,7 @@ jobs:
           # See https://github.com/anthropics/claude-code-action/blob/main/docs/usage.md
           # or https://docs.claude.com/en/docs/claude-code/sdk#command-line for available options
           allowed_bots: "claude"
-          claude_args: '--model claude-sonnet-5-5 --allowed-tools "Bash(gh issue view:*),Bash(gh search:*),Bash(gh issue list:*),Bash(gh pr review:*),Bash(gh pr diff:*),Bash(gh pr view:*),Bash(gh pr list:*)"'
+          claude_args: '--model claude-sonnet-5-6 --effort high --allowed-tools "Bash(gh issue view:*),Bash(gh search:*),Bash(gh issue list:*),Bash(gh pr review:*),Bash(gh pr diff:*),Bash(gh pr view:*),Bash(gh pr list:*)"'
 
       - name: Check primary review result
         id: check_primary
@@ -122,10 +138,11 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
+          path_to_claude_code_executable: ${{ steps.claude_install.outputs.path }}
           claude_code_oauth_token: ${{ steps.pick.outputs.first == 'CLAUDE_CODE_OAUTH_TOKEN_FALLBACK' && secrets.CLAUDE_CODE_OAUTH_TOKEN_FALLBACK || secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           prompt: *review_prompt
           allowed_bots: "claude"
-          claude_args: '--model claude-sonnet-5-5 --allowed-tools "Bash(gh issue view:*),Bash(gh search:*),Bash(gh issue list:*),Bash(gh pr review:*),Bash(gh pr diff:*),Bash(gh pr view:*),Bash(gh pr list:*)"'
+          claude_args: '--model claude-sonnet-5-6 --effort high --allowed-tools "Bash(gh issue view:*),Bash(gh search:*),Bash(gh issue list:*),Bash(gh pr review:*),Bash(gh pr diff:*),Bash(gh pr view:*),Bash(gh pr list:*)"'
 
       - name: Check fallback review result
         id: check_fallback
@@ -142,7 +159,8 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
+          path_to_claude_code_executable: ${{ steps.claude_install.outputs.path }}
           claude_code_oauth_token: ${{ steps.pick.outputs.first == 'CLAUDE_CODE_OAUTH_TOKEN_FALLBACK' && secrets.CLAUDE_CODE_OAUTH_TOKEN || secrets.CLAUDE_CODE_OAUTH_TOKEN_FALLBACK }}
           prompt: *review_prompt
           allowed_bots: "claude"
-          claude_args: '--model claude-sonnet-5-5 --allowed-tools "Bash(gh issue view:*),Bash(gh search:*),Bash(gh issue list:*),Bash(gh pr review:*),Bash(gh pr diff:*),Bash(gh pr view:*),Bash(gh pr list:*)"'
+          claude_args: '--model claude-sonnet-5-6 --effort high --allowed-tools "Bash(gh issue view:*),Bash(gh search:*),Bash(gh issue list:*),Bash(gh pr review:*),Bash(gh pr diff:*),Bash(gh pr view:*),Bash(gh pr list:*)"'
